@@ -603,9 +603,7 @@ try {
 } catch (e) { check("引き継ぎの検査が最後まで動く", false, e.message.split("\n")[0]); }
 // 共通部品 game-core（shared-workflows template/qa/core-check.mjs）：感想フォーム・はじめての案内・？ 遊び方・不具合の帯
 try {
-  // first: false・solve なし … core-check の吹き出しを進める回し方は、wait の段（答えるまで隠れる「次へ」の吹き出し）で、
-  // 隠れた箱（#core-coach[hidden]）の中のボタンを押そうとして30秒止まる（ひな形 template/qa/core-check.mjs の不具合。shared-workflows で直す）。
-  // はじめての案内そのものは、上の「はじめて開くと遊び方が出る」「その場で『見た』が残る」「Esc で閉じても出ない」で見ている
+  // はじめての案内の吹き出しも見る（solve なし）。前は first: false で飛ばしていた（隠れた箱の中のボタンを押しに行って止まった。core-check で直った。shared-workflows incidents/2026-11-27-core-check-hidden-coach-button.md）
   await checkCore({ browser, url, check });
 } catch (e) { check("game-core の検査が最後まで動く", false, e.message.split("\n")[0]); }
 await browser.close();
