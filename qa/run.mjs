@@ -606,7 +606,7 @@ try {
   // first: false・solve なし … core-check の吹き出しを進める回し方は、wait の段（答えるまで隠れる「次へ」の吹き出し）で、
   // 隠れた箱（#core-coach[hidden]）の中のボタンを押そうとして30秒止まる（ひな形 template/qa/core-check.mjs の不具合。shared-workflows で直す）。
   // はじめての案内そのものは、上の「はじめて開くと遊び方が出る」「その場で『見た』が残る」「Esc で閉じても出ない」で見ている
-  await checkCore({ browser, url, check, first: false });
+  await checkCore({ browser, url, check });
 } catch (e) { check("game-core の検査が最後まで動く", false, e.message.split("\n")[0]); }
 await browser.close();
 server.close();
