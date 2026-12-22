@@ -43,6 +43,28 @@
   // part:pickN:begin（shared-workflows の template/parts/data/pickN.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
   function pickN(R, a, n) { return shuffle(R, a).slice(0, n); }
   // part:pickN:end
+  // part:wrongByRank:begin（shared-workflows の template/parts/data/wrongByRank.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function wrongByRank(R, ans, pool, n) { const u = [...new Set(pool)].filter((v) => v !== ans), lo = u.filter((v) => v < ans), hi = u.filter((v) => v > ans); if (lo.length + hi.length < n) return pickN(R, u, n); const a = Math.max(0, n - hi.length), b = Math.min(n, lo.length), r = a + Math.floor(R() * (b - a + 1)); return [...pickN(R, lo, r), ...pickN(R, hi, n - r)]; }
+  // part:wrongByRank:end
+  // part:freshTag:begin（shared-workflows の template/parts/data/freshTag.js の写し。ここでは直さない。node scripts/sync-template.mjs で写す）
+  function freshTag(tag, from) { const m = /\|(\d{4}-\d\d-\d\d):/.exec(String(tag || "")); return !m || m[1] >= from; }
+  // part:freshTag:end
+  // 数の選び肢は、2026-12-24 以降の日と練習だけ「正解より小さい選び肢の数」をどれも同じ割合にする（正解がいつも大きさの真ん中、をなくす。過去の日の問題は変えない）
+  let FRESH = false;
+  const numOf = (o) => { const ms = String(o).replace(/(\d),(?=\d{3})/g, "$1").match(/-?\d+(?:\.\d+)?万?/g); return ms && ms.length === 1 ? parseFloat(ms[0]) * (ms[0].endsWith("万") ? 1e4 : 1) : NaN; };
+  // 正解だけがいちばん長いと、長さだけで当たる。2026-12-24 以降の日と練習だけ、正解が最長になりそうなときは、同じくらい長い候補へ入れかえる
+  function lenFix(R, ans, ds, ws) {
+    const L = (x) => String(x).length;
+    if (typeof ans !== "string" || ds.length < 2 || ds.some((d) => typeof d !== "string") || L(ans) <= Math.max(...ds.map(L)) || R() >= 0.75) return ds;
+    const longer = ws.filter((w) => typeof w === "string" && L(w) >= L(ans) && !ds.includes(w) && w !== ans);
+    if (!longer.length) return ds;
+    const out = ds.slice(); out[ri(R, 0, out.length - 1)] = longer[ri(R, 0, longer.length - 1)]; return out;
+  }
+  function wrongOf(R, ans, ws, n) {
+    const u = [...new Set(ws)].filter((x) => x !== ans), byNum = new Map(u.map((x) => [numOf(x), x]));
+    if (!FRESH || typeof ans !== "string" || !Number.isFinite(numOf(ans)) || byNum.has(NaN) || byNum.size !== u.length || byNum.size < n || byNum.has(numOf(ans))) return FRESH ? lenFix(R, ans, pickN(R, ws, n), ws) : pickN(R, ws, n);
+    return wrongByRank(R, numOf(ans), [...byNum.keys()], n).map((v) => byNum.get(v));
+  }
 
   // 船の様子：shape（ship 船の形・raft いかだの形）・old（もとの板の数。N なら全部もとの板）・cont（もとの船からとぎれずに続いてきた）
   // 場面ごとに A（もとの船から続く側）と B（もう1そう）。k はかえた板の数（partial だけ）
@@ -109,7 +131,7 @@
   }
   // 出典の問題（1段だけ）。選び肢は、ほかに当てはまる人・本・数が無いものだけ
   const PEOPLE = ["プルタルコス", "ホッブズ", "デカルト", "ニュートン"], BOOKS = ["『英雄伝』", "『物体論』", "『方法序説』", "『プリンキピア』"];
-  const F = (id, name, q, ans, opts, look, why, src) => KINDS.push({ id, lv: 3, name, q, ans, fopts: opts, look, key: look, why, src, fact: true });
+  const F = (id, name, q, ans, opts, look, why, src, more) => KINDS.push({ id, lv: 3, name, q, ans, fopts: opts, more: more || [], look, key: look, why, src, fact: true });
   F("who-plut", "テセウスの船を書いた人", "板を入れかえ続けた「テセウスの船」の話を本に書き残した、昔のギリシャの人は？", "プルタルコス", PEOPLE,
     "昔のギリシャの人は1人だけ。", "プルタルコスが『英雄伝』のテセウス伝に書きました。アテネの人が古い板を新しい板にかえ続けたと書いています。", ["plut"]);
   F("who-hobbes", "2そう目を足した人", "テセウスの船の話に「はずした古い板で、もう1そう組んだら？」という問いを足した人は？", "ホッブズ", PEOPLE,
@@ -119,13 +141,13 @@
   F("book-hobbes", "ホッブズの本", "ホッブズが、2そう目の船の問いを書いた本は？", "『物体論』", BOOKS,
     "物とは何かを考えた本。", "ホッブズ『物体論』（De Corpore）の第2部第11章7節に出てきます。", ["hobbes"]);
   F("oars", "櫂の数", "プルタルコスによると、テセウスの船は、こぐ櫂が何本の船？", "30本", ["10本", "30本", "50本", "100本"],
-    "英語の訳では thirty-oared。", "プルタルコスは「30本の櫂の船」と書いています。", ["plut"]);
+    "英語の訳では thirty-oared。", "プルタルコスは「30本の櫂の船」と書いています。", ["plut"], ["20本", "60本", "5本", "200本"]);
   F("until", "いつまで残した", "プルタルコスによると、アテネの人はテセウスの船を、だれの時代まで残した？", "デメトリオス", ["デメトリオス", "ペリクレス", "テミストクレス", "カエサル"],
     "アテネを治めた人の名前。", "プルタルコスは「デメトリオス・ファレレウスの時代まで」残したと書いています。", ["plut"]);
   F("grow", "哲学者の問い", "プルタルコスによると、この船は哲学者のあいだで、何の問いの例になった？", "育つものは同じか", ["育つものは同じか", "船はなぜうくか", "海はどこまで続くか", "星はなぜ光るか"],
     "板が入れかわって、変わっていくもの。", "哲学者は、変わっていくもの（育つもの）が同じかどうかの例にしました。同じ船と言う人も、ちがう船と言う人もいたそうです。", ["plut"]);
   F("year", "物体論の年", "ホッブズの『物体論』（De Corpore）が出たのは？", "1655年", ["1455年", "1555年", "1655年", "1755年"],
-    "17世紀。", "『物体論』は1655年に出ました（ラテン語）。", ["hobbes"]);
+    "17世紀。", "『物体論』は1655年に出ました（ラテン語）。", ["hobbes"], ["1355年", "1855年", "1955年"]);
 
   const BY = Object.fromEntries(KINDS.map((k) => [k.id, k]));
   const kindsOf = (lv, date) => KINDS.filter((k) => k.lv === lv && (!date || !k.since || k.since <= date)).map((k) => k.id);
@@ -141,11 +163,13 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = Object.prototype.hasOwnProperty.call(BY, kind) ? BY[kind] : null;
     if (!k) return null;
+    FRESH = freshTag(tag, "2026-12-24");
     const R = rng(seedOf(tag));
     const base = { tag, kind, lv: k.lv, name: k.name, look: k.look, src: k.src.map((s) => SRC[s]), type: "act" };
     if (k.fact) {
-      const opts = shuffle(R, k.fopts);
-      return { ...base, media: "出典の問題", q: k.q, ask: "", opts, ans: k.ans, key: k.key, why: k.why, grp: null, v: opts.map((o) => k.fopts.indexOf(o)).join("") };
+      // more：数の選び肢の正解が大きさの真ん中ばかりにならないよう足した候補（2026-12-24 以降の日と練習だけ。過去の日の問題は変えない）
+      const all = FRESH && k.more.length ? k.fopts.concat(k.more) : k.fopts, opts = all === k.fopts ? shuffle(R, k.fopts) : shuffle(R, [k.ans, ...wrongOf(R, k.ans, all, 3)]);
+      return { ...base, media: "出典の問題", q: k.q, ask: "", opts, ans: k.ans, key: k.key, why: k.why, grp: null, v: opts.map((o) => all.indexOf(o)).join("") };
     }
     const S = SC[k.sc], N = [6, 8, 10][ri(R, 0, 2)], kk = k.sc === "partial" ? ri(R, 1, N - 1) : 0, swap = R() < 0.5;
     const others = CK.filter((c) => c !== k.card), c2 = others[ri(R, 0, 1)];
